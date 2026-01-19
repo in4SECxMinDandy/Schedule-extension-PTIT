@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "QLDT by Minh",
+  "version": "2.0.1",
+  "description": "Hỗ trợ xem thời khóa biểu và thông tin trên trang QLDT.",
+  "author": "MINH",
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "lib/jquery.min.js",
+        "lib/moment.min.js",
+        "lib/axios.min.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
