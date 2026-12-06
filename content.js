@@ -158,12 +158,11 @@
         let mainDiv = $('<div id="qldt-extension-ui" style="position: fixed; top: 10px; right: ' + initialRight + 'px; width: calc(100vw - ' + (initialRight + 30) + 'px); max-width: 1600px; max-height: 90vh; overflow: hidden; background: white; padding: 0; border-radius: 8px; border: 1px solid #ddd; font-family: sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.15); z-index: 999999; transition: height 0.3s ease, padding 0.3s ease;"></div>');
         
         // Draggable Header
-        let headerArea = $('<div id="qldt-header" class="d-flex align-items-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px; cursor: move; border-radius: 8px 8px 0 0; user-select: none;"></div>');
+        let headerArea = $('<div id="qldt-header" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 10px 15px; cursor: move; border-radius: 8px 8px 0 0; user-select: none;"></div>');
                 
-        headerArea.append('<h5 class="mr-3 mb-0" style="flex-shrink: 0;"><i class="fa fa-calendar"></i> Thời Khoa Biểu Dự Kiến</h5>');
+        headerArea.append('<h5 class="mr-3 mb-0" style="flex: 1; margin: 0;"><i class="fa fa-calendar"></i> Thời Khoa Biểu Dự Kiến</h5>');
         
-        let tagsContainer = $('<div id="course-tags" class="d-flex flex-wrap" style="gap: 5px; flex: 1; max-height: 60px; overflow-y: auto;"></div>');
-        headerArea.append(tagsContainer);
+        let tagsContainer = $('<div id="course-tags" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; flex-basis: 100%;"></div>');
         
         // Collapse/Expand Button
         let toggleBtn = $('<button id="qldt-toggle" style="background: rgba(255,255,255,0.2); border: none; color: white; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold; margin-left: 10px; display: flex; align-items: center; justify-content: center; transition: background 0.2s;" title="Thu gọn / Mở rộng">−</button>');
@@ -172,6 +171,9 @@
             function() { $(this).css('background', 'rgba(255,255,255,0.2)'); }
         );
         headerArea.append(toggleBtn);
+        let pdfBtn = $('<button type="button" style="margin-left: 10px; padding: 6px 12px; border: 1px solid white; border-radius: 4px; background: white; color: #493a88; cursor: pointer;">Xuất PDF</button>');
+        headerArea.append(pdfBtn);
+        headerArea.append(tagsContainer);
         
         mainDiv.append(headerArea);
         
@@ -185,7 +187,14 @@
         tableWrapper.append('<h6 class="text-muted small">Giai đoạn 2 (Tuần 11-20)</h6>');
         tableWrapper.append(buildTable(1));
 
-        contentWrapper.append(tableWrapper);
+        let zoomControls = $('<div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;"><span>Thu phóng lịch:</span><button type="button" aria-label="Thu nhỏ lịch">−</button><span>100%</span><button type="button" aria-label="Phóng to lịch">+</button></div>');
+        let zoom = 100;
+        zoomControls.find('button').on('click', function () {
+            zoom = Math.max(50, Math.min(150, zoom + ($(this).index() === 1 ? -10 : 10)));
+            tableWrapper.find('.tkb-table').css('zoom', zoom + '%');
+            zoomControls.find('span').last().text(zoom + '%');
+        });
+        contentWrapper.append(zoomControls, tableWrapper);
 
         // Legend
         let legend = $('<div class="d-flex mt-2 mb-2 small" style="justify-content: center;"></div>');
@@ -193,6 +202,45 @@
         legend.append('<div class="mr-3 d-flex align-items-center"><span style="width:15px;height:15px;background:#4CAF50;display:inline-block;margin-right:5px;"></span> Đã chọn</div>');
         legend.append('<div class="d-flex align-items-center"><span style="width:15px;height:15px;background:#F44336;display:inline-block;margin-right:5px;"></span> Trùng lịch</div>');
         contentWrapper.append(legend);
+
+        pdfBtn.on('click', function () {
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) {
+                alert('Trình duyệt đã chặn cửa sổ in. Hãy cho phép cửa sổ bật lên rồi thử lại.');
+                return;
+            }
+            const doc = printWindow.document;
+            doc.title = 'Thời khóa biểu dự kiến';
+            const style = doc.createElement('style');
+            style.textContent = '@page { size: A3 landscape; margin: 8mm; } body { font-family: Arial, sans-serif; color: #111; } h1 { font-size: 14px; margin: 0 0 4px; } h2 { font-size: 11px; margin: 4px 0; } p { margin: 3px 0; } .courses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; font-size: 10px; } .courses div { min-width: 0; overflow-wrap: anywhere; } .tkb-table { width: 100% !important; min-width: 0 !important; table-layout: fixed; border-collapse: collapse; font-size: 8px !important; margin-bottom: 3px !important; zoom: 1 !important; } .tkb-table th, .tkb-table td { height: 12px !important; text-align: center; } .tkb-table th:first-child { width: 58px !important; } .tkb-table, tr { break-inside: avoid; } .legend { font-size: 10px; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }';
+            doc.head.append(style);
+            const heading = doc.createElement('h1');
+            heading.textContent = 'Thời khóa biểu dự kiến';
+            doc.body.append(heading);
+            const courses = doc.createElement('div');
+            courses.className = 'courses';
+            selected_courses.forEach((val, code) => {
+                const course = doc.createElement('div');
+                course.textContent = [code, val.name, val.group && 'Nhóm ' + val.group, val.team && 'Tổ ' + val.team, val.classCode].filter(Boolean).join(' - ');
+                courses.append(course);
+            });
+            if (!selected_courses.size) courses.textContent = 'Chưa chọn môn học';
+            doc.body.append(courses);
+            tableWrapper.find('.tkb-table').each(function (index) {
+                const section = doc.createElement('section');
+                section.className = 'schedule-page';
+                const title = doc.createElement('h2');
+                title.textContent = index === 0 ? 'Tuần 1–10' : 'Tuần 11–20';
+                section.append(title, this.cloneNode(true));
+                doc.body.append(section);
+            });
+            const key = doc.createElement('p');
+            key.className = 'legend';
+            key.textContent = 'Xanh: đã chọn | Đỏ: trùng lịch | Trắng: trống';
+            doc.body.append(key);
+            printWindow.focus();
+            printWindow.print();
+        });
 
         mainDiv.append(contentWrapper);
 
@@ -219,7 +267,7 @@
 
         header.addEventListener("mousedown", (e) => {
             // Don't drag if clicking the toggle button
-            if (e.target.id === 'qldt-toggle') return;
+            if (e.target.closest('button')) return;
             isDragging = true;
             const rect = panel.getBoundingClientRect();
             offsetX = e.clientX - rect.left;
@@ -310,7 +358,7 @@
 
         // Add action buttons
         function addActionButtons() {
-            let table = $("table").filter(function () { return $(this).find('thead').text().toUpperCase().includes('MÃ MH'); }).first();
+            let table = $("table").filter(function () { return !$(this).closest('#qldt-extension-ui').length && $(this).find('thead').text().toUpperCase().includes('MÃ MH'); }).first();
             if (table.length === 0) return;
 
             let headerRow = table.find("thead tr").first();
@@ -320,12 +368,22 @@
 
             table.find("tbody tr").filter(function () { return $(this).find('td').length >= 10; }).each(function () {
                 let row = $(this);
-                if (row.find(".qldt-action-cell").length === 0) {
-                    let btn = $('<button type="button" class="btn btn-outline-success btn-sm font-weight-bold" style="width: 100%; padding: 6px; border: 1px solid #278344; border-radius: 4px; background: white; color: #176b30; cursor: pointer;">Chọn</button>');
-                    btn.click(e => { e.stopPropagation(); toggleCourse(row, btn); });
-                    let cell = $('<td class="qldt-action-cell text-center align-middle"></td>').append(btn);
+                let cell = row.children('.qldt-action-cell');
+                if (!cell.length) {
+                    cell = $('<td class="qldt-action-cell text-center align-middle"></td>');
                     row.append(cell);
                 }
+                if (!cell.find('button').length) {
+                    let btn = $('<button type="button" class="btn btn-outline-success btn-sm font-weight-bold" style="width: 100%; padding: 6px; border: 1px solid #278344; border-radius: 4px; background: white; color: #176b30; cursor: pointer;">Chọn</button>');
+                    btn.click(e => { e.stopPropagation(); toggleCourse(row, btn); });
+                    cell.append(btn);
+                }
+                const current = selected_courses.get(row.children('td').eq(1).text().trim());
+                const active = current && current.group === row.children('td').eq(3).text().trim() && current.team === row.children('td').eq(4).text().trim();
+                const button = cell.find('button');
+                const label = active ? 'Xóa' : 'Chọn';
+                if (button.text() !== label) button.text(label);
+                if (active) { current.button = button; current.row = row; }
             });
         }
 
@@ -337,12 +395,17 @@
         function toggleCourse(row, btn) {
             let code = row.find('td').eq(1).text().trim();
 
+            if (!selected_courses.has(code) && selected_courses.size >= 8) {
+                alert('Chỉ có thể chọn tối đa 8 môn. Hãy bỏ một môn trước khi chọn thêm.');
+                return;
+            }
+
             if (selected_courses.has(code)) {
                 let current = selected_courses.get(code);
                 removeCourse(code);
                 current.button.text("Chọn").removeClass("btn-danger text-white").addClass("btn-outline-success");
                 current.row.css("background-color", "");
-                if (current.row[0] === row[0]) return;
+                if (current.group === row.find('td').eq(3).text().trim() && current.team === row.find('td').eq(4).text().trim()) return;
             }
             {
                 // Add
@@ -542,8 +605,10 @@
                         if (cell_data[tableIdx][cell_local_id].length > 0) {
                             cell_data[tableIdx][cell_local_id].forEach(cCode => {
                                 if (cCode === code) return;
-                                let cName = selected_courses.get(cCode)?.name || cCode;
-                                conflictingNames.add(cName);
+                                let course = selected_courses.get(cCode);
+                                let cName = course ? `${course.name} (nhóm ${course.group}, tổ ${course.team})` : cCode;
+                                let conflictDate = base.clone().add(w - 1, 'weeks').add(col_day_idx, 'days').format('DD/MM/YYYY');
+                                conflictingNames.add(`${cName}: ${conflictDate}, tiết ${period}`);
                             });
                         }
 
@@ -559,7 +624,7 @@
                 console.log(`QLDT Extension: Success. Updating visuals for ${cellsToUpdate.length} cells.`);
 
                 if (conflictingNames.size > 0) {
-                    alert("Trùng " + Array.from(conflictingNames).join(", "));
+                    alert(`${name} trùng lịch với:\n${Array.from(conflictingNames).join('\n')}`);
                 }
 
                 let uniqueCells = Array.from(new Set(cellsToUpdate.map(JSON.stringify))).map(JSON.parse);
@@ -607,7 +672,7 @@
             let idx = 0;
             selected_courses.forEach((val, key) => {
                 let color = colors[idx % colors.length];
-                let tag = $(`<span class="badge badge-light border" style="background-color: ${color}; color: #333; padding: 8px; font-weight: normal; font-size: 12px; display: flex; align-items: center; border-radius: 15px;"></span>`);
+                let tag = $(`<span class="badge badge-light border" style="background-color: ${color}; color: #333; padding: 8px; font-weight: normal; font-size: 12px; display: flex; align-items: center; min-width: 0; white-space: normal; overflow-wrap: anywhere; border-radius: 15px;"></span>`);
                 tag.text([val.name, val.group && `Nhóm ${val.group}`, val.team && `Tổ ${val.team}`, val.classCode].filter(Boolean).join(' - '));
                 tag.append('<i class="fa fa-times ml-2" style="cursor:pointer; color: #dc3545;"></i>');
                 tag.find('i').click(() => {
