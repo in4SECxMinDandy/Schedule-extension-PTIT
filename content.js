@@ -6,7 +6,7 @@
     // Only run on course registration page
     function checkAndInit() {
         // Check if we're on the course registration page
-        if (!window.location.href.includes('dangkymonhoc')) {
+        if (!window.location.href.includes('dangkymonhoc') && !window.location.pathname.startsWith('/course-registration')) {
             console.log("QLDT Extension: Not on course registration page. Waiting...");
             // Keep checking in case of SPA navigation
             setTimeout(checkAndInit, 2000);
@@ -29,7 +29,7 @@
     // Cấu hình chung
     const CONFIG = {
         semester_start_date: '01/01/2026', // Fallback default
-        rows: 15, // Số tiết hiển thị (Tiết 7 -> 21)
+        rows: 20,
         weeks_per_table: 10,
         days_per_week: 7,
         total_weeks: 20
@@ -44,6 +44,7 @@
     let cell_data = [[], []]; // 2 bảng
     let selected_courses = new Map(); // code -> {name, group, teacher, cells: [{t, c}, ...]}
     let start_date_dict = {};
+    let newSiteBase = null;
 
     // --- HELPER FUNCTIONS ---
 
@@ -51,7 +52,7 @@
         let startTime = Date.now();
         (function loop() {
             let el = document.querySelector(selector);
-            if (!el) el = document.querySelector("div.card-body");
+            if (!el) el = document.querySelector("div.card-body") || document.querySelector('main table');
             if (el != null) {
                 console.log("QLDT Extension: Ready.");
                 callback();
@@ -69,18 +70,18 @@
         let startWeek = tableIndex * CONFIG.weeks_per_table + 1;
         let endWeek = startWeek + CONFIG.weeks_per_table - 1;
 
-        let table = $(`<table class="tkb-table table-bordered text-center" style="font-size: 10px; min-width: 1500px; width: max-content; table-layout: fixed; margin-bottom: 20px;"></table>`);
+        let table = $(`<table class="tkb-table table-bordered text-center" style="font-size: 10px; min-width: 1500px; width: max-content; table-layout: fixed; border-collapse: collapse; margin-bottom: 20px;"></table>`);
         let thead = $('<thead></thead>');
 
         // Row 1: Week Headers (T1, T2, ..., T10)
-        let row1 = $('<tr><th style="width:30px; border-bottom: none;"></th></tr>');
+        let row1 = $('<tr><th style="width:80px; border-bottom: none;"></th></tr>');
         for (let w = startWeek; w <= endWeek; w++) {
             row1.append(`<th colspan="7" class="text-center" style="background-color: #fce4ec; border-left: 2px solid #ccc; border-bottom: none; padding: 2px 0;">T${w}</th>`);
         }
         thead.append(row1);
 
         // Row 2: Day Headers (T2, T3, ..., CN)
-        let row2 = $('<tr><th style="width:30px; border-top: none;">Tiết</th></tr>');
+        let row2 = $('<tr><th style="width:80px; border-top: none;">Tiết / giờ</th></tr>');
         for (let w = startWeek; w <= endWeek; w++) {
             ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].forEach((d, i) => {
                 let borderStyle = i === 0 ? 'border-left: 2px solid #ccc;' : '';
@@ -94,18 +95,19 @@
         let tbody = $('<tbody></tbody>');
         for (let r = 0; r < CONFIG.rows; r++) {
             let tr = $('<tr></tr>');
-            let period = r + 7;
+            let period = r + 1;
 
             // Separator style
-            let lineStyle = (period === 11 || period === 17) ? "border-bottom: 2px solid #64b5f6 !important;" : "";
+            let lineStyle = (period === 11 || period === 17) ? "border-bottom: 2px solid #64b5f6;" : "border-bottom: 1px solid #b8c1cc;";
+            let time = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '22:06', '22:12', '22:18', '22:24'][r] || 'chưa rõ';
 
-            tr.append(`<th class="align-middle" style="height: 20px; width: 30px; background-color: #f8f9fa; font-weight: normal; ${lineStyle}">${period}</th>`);
+            tr.append(`<th class="align-middle" style="height: 20px; width: 80px; white-space: nowrap; background-color: #f8f9fa; font-weight: normal; ${lineStyle}">${period} / ${time}</th>`);
 
             for (let w = 0; w < CONFIG.weeks_per_table; w++) {
                 for (let d = 0; d < CONFIG.days_per_week; d++) {
                     let cell_local_id = r * (CONFIG.weeks_per_table * CONFIG.days_per_week) + (w * CONFIG.days_per_week + d);
                     let borderStyle = d === 0 ? 'border-left: 2px solid #ccc;' : '';
-                    let td = $(`<td ud_table="${tableIndex}" ud_cell="${cell_local_id}" class="bvk-cell" style="padding:0; ${borderStyle} height: 20px; ${lineStyle}"></td>`);
+                    let td = $(`<td ud_table="${tableIndex}" ud_cell="${cell_local_id}" class="bvk-cell" style="padding:0; border-right: 1px solid #e1e5ea; ${borderStyle} height: 20px; ${lineStyle}"></td>`);
                     tr.append(td);
                 }
             }
@@ -150,8 +152,7 @@
             return maxRight || 0;
         }
         
-        const safeOffset = detectFloatingButtons();
-        const initialRight = safeOffset + 20;
+        const initialRight = 20;
         
         // Main panel with fixed positioning
         let mainDiv = $('<div id="qldt-extension-ui" style="position: fixed; top: 10px; right: ' + initialRight + 'px; width: calc(100vw - ' + (initialRight + 30) + 'px); max-width: 1600px; max-height: 90vh; overflow: hidden; background: white; padding: 0; border-radius: 8px; border: 1px solid #ddd; font-family: sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.15); z-index: 999999; transition: height 0.3s ease, padding 0.3s ease;"></div>');
@@ -252,8 +253,10 @@
             const saved = localStorage.getItem('qldt-ext-pos');
             if (saved) {
                 const pos = JSON.parse(saved);
-                panel.style.left = pos.left;
-                panel.style.top = pos.top;
+                const left = Math.max(0, Math.min(parseFloat(pos.left) || 0, window.innerWidth - Math.min(panel.offsetWidth, window.innerWidth)));
+                const top = Math.max(0, Math.min(parseFloat(pos.top) || 0, window.innerHeight - 60));
+                panel.style.left = left + 'px';
+                panel.style.top = top + 'px';
                 panel.style.right = 'auto';
             }
         } catch (e) { }
@@ -307,7 +310,7 @@
 
         // Add action buttons
         function addActionButtons() {
-            let table = $("table").has("thead th:contains('Mã MH')").first();
+            let table = $("table").filter(function () { return $(this).find('thead').text().toUpperCase().includes('MÃ MH'); }).first();
             if (table.length === 0) return;
 
             let headerRow = table.find("thead tr").first();
@@ -315,10 +318,10 @@
                 headerRow.append('<th class="qldt-action-header text-center" style="width: 80px;">Chọn</th>');
             }
 
-            table.find("tbody tr.text-muted.ng-star-inserted").each(function () {
+            table.find("tbody tr").filter(function () { return $(this).find('td').length >= 10; }).each(function () {
                 let row = $(this);
                 if (row.find(".qldt-action-cell").length === 0) {
-                    let btn = $('<button class="btn btn-outline-success btn-sm font-weight-bold" style="width: 100%;">Chọn</button>');
+                    let btn = $('<button type="button" class="btn btn-outline-success btn-sm font-weight-bold" style="width: 100%; padding: 6px; border: 1px solid #278344; border-radius: 4px; background: white; color: #176b30; cursor: pointer;">Chọn</button>');
                     btn.click(e => { e.stopPropagation(); toggleCourse(row, btn); });
                     let cell = $('<td class="qldt-action-cell text-center align-middle"></td>').append(btn);
                     row.append(cell);
@@ -335,11 +338,13 @@
             let code = row.find('td').eq(1).text().trim();
 
             if (selected_courses.has(code)) {
-                // Remove
+                let current = selected_courses.get(code);
                 removeCourse(code);
-                btn.text("Chọn").removeClass("btn-danger text-white").addClass("btn-outline-success");
-                row.css("background-color", "");
-            } else {
+                current.button.text("Chọn").removeClass("btn-danger text-white").addClass("btn-outline-success");
+                current.row.css("background-color", "");
+                if (current.row[0] === row[0]) return;
+            }
+            {
                 // Add
                 let tds = row.find('td');
                 let html = "";
@@ -384,9 +389,9 @@
                     let txt = $(this).text();
                     // Support both OLD format (từ...đến) and NEW format (tiết...->)
                     let hasDay = txt.includes('Thứ') || txt.includes('Chủ nhật');
-                    let hasSchedule = (txt.includes('từ') && txt.includes('đến')) || (txt.includes('tiết') && txt.includes('đến'));
+                    let hasSchedule = (txt.includes('từ') && txt.includes('đến')) || (txt.includes('tiết') && /\d{2}\/\d{2}\/\d{2}/.test(txt));
                     if (hasDay && hasSchedule) {
-                        html = $(this).html();
+                        html = $(this).text();
                         return false;
                     }
                 });
@@ -405,6 +410,8 @@
                 }
 
                 if (addCourse(code, name, group, team, classCode, html)) {
+                    selected_courses.get(code).button = btn;
+                    selected_courses.get(code).row = row;
                     btn.text("Xóa").removeClass("btn-outline-success").addClass("btn-danger text-white");
                     row.css("background-color", "#f0fff4");
                 }
@@ -416,7 +423,7 @@
             console.log("QLDT Extension: Adding course " + code);
 
             // Regex for NEW format: "Thứ 3,tiết 10->11,...,13/01/26 đến 03/02/26" (Handles -> and -&gt;)
-            const regexNew = /(Thứ \d+|Chủ nhật),tiết (\d+)(?:->|-&gt;|–|—)(\d+).*?(\d{2}\/\d{2}\/\d{2,4}) đến (\d{2}\/\d{2}\/\d{2,4})/gm;
+            const regexNew = /(Thứ \d+|Chủ nhật),\s*tiết\s+(\d+)\s*(?:->|→|-&gt;|–|—)\s*(\d+)[^\d]*?(\d{2}\/\d{2}\/\d{2,4})(?:\s+đến\s+(\d{2}\/\d{2}\/\d{2,4}))?/gm;
             // Regex for OLD format: "Thứ 3,từ 07:00 đến 08:50,...,13/01/2026 đến 03/02/2026"
             const regexOld = /(Thứ \d+|Chủ nhật),từ ([0-9:]+) đến ([0-9:]+).*?(\d{2}\/\d{2}\/\d{4}) đến (\d{2}\/\d{2}\/\d{4})/gm;
 
@@ -440,6 +447,14 @@
             console.log(`QLDT Extension: Sem "${sem_title}" -> StartDate: ${startDate} (Match: ${matchedSemKey})`);
 
             let base = moment(startDate, 'DD/MM/YYYY');
+            if (window.location.pathname.startsWith('/course-registration')) {
+                if (!newSiteBase) {
+                    const dates = Array.from(document.querySelectorAll('main table tbody td')).flatMap(td => (td.textContent.match(/\d{2}\/\d{2}\/\d{2,4}/g) || []).map(s => moment(s, ['DD/MM/YYYY', 'DD/MM/YY'], true))).filter(d => d.isValid());
+                    if (!dates.length) { alert('Không xác định được ngày bắt đầu lịch học.'); return false; }
+                    newSiteBase = moment.min(dates).startOf('isoWeek');
+                }
+                base = newSiteBase.clone();
+            }
 
 
             // Helper function to normalize date (handle 2-digit or 4-digit year)
@@ -471,7 +486,7 @@
                     start_slot = parseInt(m[2]);
                     end_slot = parseInt(m[3]);
                     sDate = normalizeDate(m[4]);
-                    eDate = normalizeDate(m[5]);
+                    eDate = normalizeDate(m[5] || m[4]);
                 } else {
                     // OLD format: time strings
                     let startStr = m[2];
@@ -518,7 +533,7 @@
                     let colIdxInTable = weekInTable * CONFIG.days_per_week + col_day_idx;
 
                     for (let period = start_slot; period <= end_slot; period++) {
-                        let rowIdx = period - 7;
+                        let rowIdx = period - 1;
                         if (rowIdx < 0 || rowIdx >= CONFIG.rows) continue;
 
                         let cell_local_id = rowIdx * (CONFIG.weeks_per_table * CONFIG.days_per_week) + colIdxInTable;
@@ -526,13 +541,16 @@
                         // Check conflict before pushing
                         if (cell_data[tableIdx][cell_local_id].length > 0) {
                             cell_data[tableIdx][cell_local_id].forEach(cCode => {
+                                if (cCode === code) return;
                                 let cName = selected_courses.get(cCode)?.name || cCode;
                                 conflictingNames.add(cName);
                             });
                         }
 
-                        cellsToUpdate.push({ t: tableIdx, c: cell_local_id });
-                        cell_data[tableIdx][cell_local_id].push(code);
+                        if (!cell_data[tableIdx][cell_local_id].includes(code)) {
+                            cellsToUpdate.push({ t: tableIdx, c: cell_local_id });
+                            cell_data[tableIdx][cell_local_id].push(code);
+                        }
                     }
                 }
             }
@@ -589,17 +607,11 @@
             let idx = 0;
             selected_courses.forEach((val, key) => {
                 let color = colors[idx % colors.length];
-                let tag = $(`<span class="badge badge-light border" style="background-color: ${color}; color: #333; padding: 8px; font-weight: normal; font-size: 12px; display: flex; align-items: center; border-radius: 15px;">${val.name} (${val.group}) <i class="fa fa-times ml-2" style="cursor:pointer; color: #dc3545;"></i></span>`);
+                let tag = $(`<span class="badge badge-light border" style="background-color: ${color}; color: #333; padding: 8px; font-weight: normal; font-size: 12px; display: flex; align-items: center; border-radius: 15px;"></span>`);
+                tag.text([val.name, val.group && `Nhóm ${val.group}`, val.team && `Tổ ${val.team}`, val.classCode].filter(Boolean).join(' - '));
+                tag.append('<i class="fa fa-times ml-2" style="cursor:pointer; color: #dc3545;"></i>');
                 tag.find('i').click(() => {
-                    // Trigger click on original button to sync state
-                    // Find row with this code
-                    let table = $("table").has("thead th:contains('Mã MH')").first();
-                    table.find("tbody tr").each(function () {
-                        if ($(this).find('td').eq(1).text().trim() === key) {
-                            $(this).find('.qldt-action-cell button').click();
-                            return false; // Break the loop
-                        }
-                    });
+                    selected_courses.get(key)?.button.click();
                 });
                 tagsContainer.append(tag);
                 idx++;
@@ -611,7 +623,7 @@
             if (container.length === 0) {
                 container = $('<div id="course-details-list" class="mt-3"></div>');
                 // Append after tableWrapper (which is inside mainDiv)
-                $('#qldt-extension-ui').append(container);
+                contentWrapper.append(container);
             }
             container.empty();
 
